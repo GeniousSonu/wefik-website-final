@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import {
+  isPortalEnabled,
   requireServerPermission,
   createServerSupabaseClient,
 } from "@/lib/auth/server";
 import { PERMISSIONS, canModifyRole } from "@/lib/auth/rbac";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
+  if (!isPortalEnabled()) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
+
   const authCheck = await requireServerPermission(PERMISSIONS.USERS_READ);
   if (!authCheck.authorized) {
     return NextResponse.json(
@@ -32,6 +39,10 @@ export async function GET() {
 }
 
 export async function POST(req) {
+  if (!isPortalEnabled()) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
+
   const authCheck = await requireServerPermission(PERMISSIONS.USERS_ROLES);
   if (!authCheck.authorized) {
     return NextResponse.json(
