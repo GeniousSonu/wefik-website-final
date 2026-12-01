@@ -6,7 +6,7 @@ import { hasPermission } from "./rbac";
 export function isSupabaseConfigured() {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
 }
 
@@ -91,11 +91,19 @@ export async function requireServerPermission(requiredPermission) {
   const { user, profile } = await getServerUser();
 
   if (!user || !profile) {
-    return { authorized: false, status: 401, error: "Authentication required." };
+    return {
+      authorized: false,
+      status: 401,
+      error: "Authentication required.",
+    };
   }
 
   if (profile.status !== "active") {
-    return { authorized: false, status: 403, error: "Account suspended or inactive." };
+    return {
+      authorized: false,
+      status: 403,
+      error: "Account suspended or inactive.",
+    };
   }
 
   const isAllowed = hasPermission(profile.role, requiredPermission);
