@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { requireServerPermission } from "@/lib/auth/server";
+import {
+  requireServerPermission,
+  createServerSupabaseClient,
+} from "@/lib/auth/server";
 import { PERMISSIONS } from "@/lib/auth/rbac";
 
 export async function GET() {
@@ -11,14 +14,19 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({
-    auditLogs: [
-      {
-        id: "aud-01",
-        actor: authCheck.user.email,
-        action: "audit.inspected",
-        timestamp: new Date().toISOString(),
-      },
-    ],
-  });
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ auditLogs: [] });
+  }
+
+  const { data: auditLogs, error } = await supabase
+    .from("audit_logs")
+    .select("id, actor, action, timestamp")
+    .order("timestamp", { ascending: false });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ auditLogs: auditLogs || [] });
 }

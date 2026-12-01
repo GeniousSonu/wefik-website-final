@@ -5,67 +5,83 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Users,
-  ShieldAlert,
   MessageSquare,
   FileEdit,
   ExternalLink,
   LogOut,
-  Sparkles,
-  KeyRound,
-  CheckCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function PortalDashboardPage() {
   const router = useRouter();
-  const [profile, setProfile] = useState({
-    email: "staff@wefik.in",
-    full_name: "Staff Member",
-    role: "admin", // Default mock role until Supabase session is established
-    status: "active",
-  });
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadSession() {
+      const isConfigured = Boolean(
+        process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      );
+
+      if (!isConfigured) {
+        // Fail closed immediately: redirect to login
+        router.replace("/login");
+        return;
+      }
+
       try {
         const {
           data: { user },
+          error,
         } = await supabase.auth.getUser();
-        if (user) {
-          const { data } = await supabase
-            .from("profiles")
-            .select("email, full_name, role, status")
-            .eq("id", user.id)
-            .single();
-
-          if (data) {
-            setProfile(data);
-          } else {
-            setProfile((prev) => ({
-              ...prev,
-              email: user.email || prev.email,
-              full_name: user.user_metadata?.full_name || prev.full_name,
-            }));
-          }
+        if (error || !user) {
+          router.replace("/login");
+          return;
         }
+
+        const { data, error: profileErr } = await supabase
+          .from("profiles")
+          .select("id, email, full_name, role, status")
+          .eq("id", user.id)
+          .single();
+
+        if (profileErr || !data || data.status !== "active") {
+          router.replace("/login");
+          return;
+        }
+
+        setProfile(data);
       } catch {
-        // Fallback to active mock state
+        router.replace("/login");
+      } finally {
+        setLoading(false);
       }
     }
+
     loadSession();
-  }, []);
+  }, [router]);
+
+  if (loading || !profile) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center text-xs text-[var(--color-text-muted,#5a6e3a)]">
+        Checking session...
+      </div>
+    );
+  }
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
-    router.push("/login");
+    router.replace("/login");
   };
 
   const isAdmin = profile.role === "admin" || profile.role === "super_admin";
 
   return (
-    <div className="animate-in fade-in space-y-8 duration-200">
-      {/* Top Banner & Profile Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm sm:flex-row sm:items-center sm:p-8 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)]">
+    <div className="space-y-8">
+      {/* Profile Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm sm:flex-row sm:items-center sm:p-8 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)]">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-accent-subtle,#d4f07a)] px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-[var(--color-accent,#51731a)] uppercase dark:bg-[var(--color-accent-subtle,#1e2e08)] dark:text-[var(--color-accent,#a3e635)]">
             {profile.role.replace("_", " ")}
@@ -89,22 +105,18 @@ export default function PortalDashboardPage() {
 
       {/* Quick Launchpad Grid */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {/* Admin Access Center (Admins only) */}
         {isAdmin && (
           <Link
             href="/portal/admin"
-            className="group flex flex-col justify-between rounded-3xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
+            className="group flex flex-col justify-between rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
           >
             <div>
-              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-accent-subtle,#d4f07a)] text-[var(--color-accent,#51731a)] dark:bg-[var(--color-accent-subtle,#1e2e08)] dark:text-[var(--color-accent,#a3e635)]">
+              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-accent-subtle,#d4f07a)] text-[var(--color-accent,#51731a)] dark:bg-[var(--color-accent-subtle,#1e2e08)] dark:text-[var(--color-accent,#a3e635)]">
                 <Users className="h-5 w-5" />
               </div>
-              <h2 className="mb-1 text-base font-bold">
-                Access & User Management
-              </h2>
+              <h2 className="mb-1 text-base font-bold">User Management</h2>
               <p className="text-xs leading-relaxed text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
-                Invite team members, assign RBAC roles, manage permission
-                overrides, and inspect security audit logs.
+                Invite staff, assign roles, and inspect audit logs.
               </p>
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-[var(--color-border,#dde8c0)] pt-3 text-xs font-semibold text-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#1e1e1e)] dark:text-[var(--color-accent,#a3e635)]">
@@ -116,44 +128,40 @@ export default function PortalDashboardPage() {
           </Link>
         )}
 
-        {/* Team Chat (Mattermost) */}
         <a
           href={
             process.env.NEXT_PUBLIC_MATTERMOST_URL || "https://team.wefik.in"
           }
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex flex-col justify-between rounded-3xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
+          className="group flex flex-col justify-between rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
         >
           <div>
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
               <MessageSquare className="h-5 w-5" />
             </div>
-            <h2 className="mb-1 text-base font-bold">Team Chat (Mattermost)</h2>
+            <h2 className="mb-1 text-base font-bold">Team Chat</h2>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
-              Connect to self-hosted encrypted messaging, project channels, and
-              engineering threads at team.wefik.in.
+              Open internal team channels and engineering chat.
             </p>
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-[var(--color-border,#dde8c0)] pt-3 text-xs font-semibold text-sky-600 dark:border-[var(--color-border,#1e1e1e)] dark:text-sky-400">
-            <span>Launch Team Chat</span>
+            <span>Launch Chat</span>
             <ExternalLink className="h-3.5 w-3.5" />
           </div>
         </a>
 
-        {/* Headless CMS (Sanity Studio) */}
         <Link
           href="/studio"
-          className="group flex flex-col justify-between rounded-3xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
+          className="group flex flex-col justify-between rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] p-6 shadow-sm transition-all hover:border-[var(--color-accent,#51731a)] hover:shadow-md dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:hover:border-[var(--color-accent,#a3e635)]"
         >
           <div>
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
               <FileEdit className="h-5 w-5" />
             </div>
             <h2 className="mb-1 text-base font-bold">Content Studio</h2>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
-              Author and publish case studies, articles, and job postings via
-              embedded Sanity Studio.
+              Author and edit case studies and articles in Sanity.
             </p>
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-[var(--color-border,#dde8c0)] pt-3 text-xs font-semibold text-purple-600 dark:border-[var(--color-border,#1e1e1e)] dark:text-purple-400">
@@ -163,16 +171,6 @@ export default function PortalDashboardPage() {
             </span>
           </div>
         </Link>
-      </div>
-
-      {/* Security & Access Notice */}
-      <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] p-4 text-xs text-[var(--color-text-muted,#5a6e3a)] dark:border-[var(--color-border,#222222)] dark:bg-[var(--color-bg-secondary,#161616)] dark:text-[var(--color-text-muted,#c8ccd4)]">
-        <CheckCircle className="h-4 w-4 shrink-0 text-emerald-500" />
-        <span>
-          Session active with PostgreSQL Row Level Security (RLS) enforcement.
-          All privileged administrative operations are recorded in the immutable
-          audit log.
-        </span>
       </div>
     </div>
   );
