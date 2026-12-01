@@ -3,10 +3,14 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { hasPermission } from "./rbac";
 
+export function isPortalEnabled() {
+  return process.env["NEXT_PUBLIC_PORTAL_ENABLED"] === "true";
+}
+
 export function isSupabaseConfigured() {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env["NEXT_PUBLIC_SUPABASE_URL"] &&
+    process.env["NEXT_PUBLIC_SUPABASE_ANON_KEY"]
   );
 }
 
