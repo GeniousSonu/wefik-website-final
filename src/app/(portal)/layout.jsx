@@ -1,8 +1,12 @@
 import React from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { ShieldCheck } from "lucide-react";
+import { isPortalEnabled } from "@/lib/auth/server";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Wefik Staff Portal",
@@ -13,6 +17,10 @@ export const metadata = {
 };
 
 export default function PortalLayout({ children }) {
+  if (!isPortalEnabled()) {
+    notFound();
+  }
+
   return (
     <ThemeProvider>
       <div className="flex min-h-screen flex-col bg-[var(--color-bg-primary,#f5f8ee)] font-sans text-[var(--color-text-primary,#0f1a05)] transition-colors duration-200 dark:bg-[var(--color-bg-primary,#0a0a0a)] dark:text-white">
