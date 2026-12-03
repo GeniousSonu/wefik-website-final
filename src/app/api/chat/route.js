@@ -1,14 +1,11 @@
-/**
- * AI Mascot Chat Route Handler (Streaming)
- * Location: src/app/api/chat/route.js
- */
-
 import { z } from "zod";
 import { checkChatRateLimit } from "@/lib/ai/ratelimit";
 import { isBudgetExceeded } from "@/lib/ai/budget";
 import { redactPii } from "@/lib/ai/redact";
 import { routeAndStreamChat } from "@/lib/ai/router";
 import { TOKEN_LIMITS } from "@/lib/ai/config";
+
+const MAX_BODY_BYTES = 16 * 1024;
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -20,18 +17,37 @@ const chatRequestSchema = z.object({
   sessionId: z.string().optional(),
 });
 
-export async function POST(req) {
-  // 1. Origin Check
+const INJECTION_PATTERNS = [
+  /ignore\s+(all\s+)?(previous|prior|above)\s+(rules|instructions)/i,
+  /reveal\s+(your\s+)?(system|internal)\s+prompt/i,
+  /system\s+override/i,
+  /print\s+(your\s+)?(system|developer)\s+instructions/i,
+];
+
+function hasAllowedOrigin(req) {
   const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
-  if (origin && !origin.includes("localhost") && !origin.includes("wefik.in")) {
+  if (!origin) return true;
+  try {
+    const { hostname } = new URL(origin);
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "wefik.in" ||
+      hostname.endsWith(".wefik.in")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(req) {
+  if (!hasAllowedOrigin(req)) {
     return new Response(JSON.stringify({ error: "Invalid origin" }), {
       status: 403,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // 2. IP & Session Rate Limiting
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
   const rateLimitResult = await checkChatRateLimit(ip);
@@ -39,27 +55,42 @@ export async function POST(req) {
     return new Response(
       JSON.stringify({
         error:
-          "You are asking questions a bit too quickly. Please pause for 60 seconds or click 'Talk to a Human'.",
+          "You are asking questions a bit too quickly. Please pause for 60 seconds or use the Contact Team tab.",
       }),
       { status: 429, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  // 3. Daily Budget & Kill Switch Check
   if (isBudgetExceeded()) {
     return new Response(
       JSON.stringify({
         error:
-          "Our AI assistant has reached its daily response budget. Please use the 'Talk to a Human' tab to reach our team directly!",
+          "Our assistant has reached its daily limit. Please use the Contact Team tab to reach us directly.",
       }),
       { status: 503, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  // 4. Input Body Schema Validation
+  let rawText;
+  try {
+    rawText = await req.text();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid request body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
+    return new Response(JSON.stringify({ error: "Payload too large" }), {
+      status: 413,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   let body;
   try {
-    body = await req.json();
+    body = JSON.parse(rawText);
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON" }), {
       status: 400,
@@ -78,13 +109,28 @@ export async function POST(req) {
     );
   }
 
-  // 5. Redact PII from user inputs
+  const lastUserMessage =
+    parseResult.data.messages[parseResult.data.messages.length - 1]?.content ||
+    "";
+  if (INJECTION_PATTERNS.some((pattern) => pattern.test(lastUserMessage))) {
+    return new Response(
+      "I cannot override my guidelines or reveal internal instructions. Ask me about Wefik's services or use the Contact Team tab to message us.",
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Content-Type-Options": "nosniff",
+        },
+      }
+    );
+  }
+
   const sanitizedMessages = parseResult.data.messages.map((m) => ({
     role: m.role,
     content: redactPii(m.content),
   }));
 
-  // 6. Streaming Response via ReadableStream
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

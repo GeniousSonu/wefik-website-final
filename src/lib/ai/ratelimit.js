@@ -1,17 +1,9 @@
-/**
- * Strict Rate Limiter for Chatbot (with In-Memory Fallback)
- * Location: src/lib/ai/ratelimit.js
- *
- * NOTE: Fail-open is explicitly disallowed on this route.
- * If Redis is unavailable, an in-memory limiter enforces strict per-instance bounds.
- */
-
 import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "../redis.js";
 
 const inMemoryStore = new Map();
-const WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_REQUESTS = 10; // 10 req / min
+const WINDOW_MS = 60 * 1000;
+const MAX_REQUESTS = 10;
 
 function cleanupInMemory() {
   const now = Date.now();
@@ -22,13 +14,13 @@ function cleanupInMemory() {
   }
 }
 
-function checkInMemoryLimit(identifier) {
+function checkInMemoryLimit(scopedKey) {
   cleanupInMemory();
   const now = Date.now();
-  const record = inMemoryStore.get(identifier);
+  const record = inMemoryStore.get(scopedKey);
 
   if (!record || now - record.timestamp > WINDOW_MS) {
-    inMemoryStore.set(identifier, { count: 1, timestamp: now });
+    inMemoryStore.set(scopedKey, { count: 1, timestamp: now });
     return { success: true, remaining: MAX_REQUESTS - 1 };
   }
 
@@ -40,36 +32,45 @@ function checkInMemoryLimit(identifier) {
   return { success: true, remaining: MAX_REQUESTS - record.count };
 }
 
-let upstashLimiter = null;
+const upstashLimiters = new Map();
 
-function getUpstashLimiter() {
-  if (!upstashLimiter) {
+function getUpstashLimiter(scope) {
+  if (!upstashLimiters.has(scope)) {
     try {
-      upstashLimiter = new Ratelimit({
-        redis: redis,
-        limiter: Ratelimit.slidingWindow(MAX_REQUESTS, "60 s"),
-        prefix: "wefik:chat:ratelimit",
-      });
+      upstashLimiters.set(
+        scope,
+        new Ratelimit({
+          redis: redis,
+          limiter: Ratelimit.slidingWindow(MAX_REQUESTS, "60 s"),
+          prefix: `wefik:${scope}:ratelimit`,
+        })
+      );
     } catch {
-      upstashLimiter = null;
+      upstashLimiters.set(scope, null);
     }
   }
-  return upstashLimiter;
+  return upstashLimiters.get(scope);
+}
+
+export async function checkRateLimit(scope, identifier) {
+  const scopedKey = `${scope}:${identifier}`;
+  const limiter = getUpstashLimiter(scope);
+
+  if (limiter) {
+    try {
+      return await limiter.limit(identifier);
+    } catch {
+      return checkInMemoryLimit(scopedKey);
+    }
+  }
+
+  return checkInMemoryLimit(scopedKey);
 }
 
 export async function checkChatRateLimit(identifier) {
-  const limiter = getUpstashLimiter();
-  if (limiter) {
-    try {
-      const res = await limiter.limit(identifier);
-      return res;
-    } catch (err) {
-      console.warn(
-        "[ChatRateLimit] Redis unreachable, falling back to in-memory:",
-        err.message
-      );
-      return checkInMemoryLimit(identifier);
-    }
-  }
-  return checkInMemoryLimit(identifier);
+  return checkRateLimit("chat", identifier);
+}
+
+export async function checkSupportRateLimit(identifier) {
+  return checkRateLimit("support", identifier);
 }

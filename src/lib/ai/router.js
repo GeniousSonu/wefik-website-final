@@ -4,6 +4,7 @@
  */
 
 import { redis } from "../redis.js";
+import { AI_MODELS } from "./config.js";
 import { streamGroq } from "./adapters/groq.js";
 import { streamGemini } from "./adapters/gemini.js";
 import { streamDeepSeek } from "./adapters/deepseek.js";
@@ -138,10 +139,7 @@ export async function* routeAndStreamChat(messages, signal) {
   if (!successfullyStreamed) {
     console.log("[Router] Activating OpenRouter universal fallback chain...");
     try {
-      const fallbackModel =
-        intent === "technical"
-          ? "deepseek/deepseek-chat"
-          : "openai/gpt-4o-mini";
+      const fallbackModel = AI_MODELS.openrouter_fallback;
       for await (const chunk of streamOpenRouter(
         messages,
         signal,
