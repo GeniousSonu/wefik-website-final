@@ -213,6 +213,14 @@ function Footer() {
               <span className="text-accent">WEFIK</span>. All rights reserved.
             </p>
             <div className="flex gap-5">
+              {process.env.NEXT_PUBLIC_PORTAL_ENABLED === "true" && (
+                <TransitionLink
+                  href="/login"
+                  className="text-text-muted hover:text-text-primary text-sm transition"
+                >
+                  Staff Portal
+                </TransitionLink>
+              )}
               <TransitionLink
                 href="/legal/data-protection"
                 className="text-text-muted hover:text-text-primary text-sm transition"
