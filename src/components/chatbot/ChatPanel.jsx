@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   X,
   Send,
@@ -10,25 +10,23 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  CornerDownLeft,
 } from "lucide-react";
 import MascotIcon from "./MascotIcon";
 import { MASCOT_NAME } from "@/lib/ai/config";
 
 const SUGGESTIONS = [
   "What services does Wefik provide?",
-  "How do project timelines work?",
-  "How can I book a call?",
+  "How does your process work?",
+  "How can I contact the team?",
 ];
 
 export default function ChatPanel({ onClose }) {
-  const [activeTab, setActiveTab] = useState("ai"); // "ai" | "human"
+  const [activeTab, setActiveTab] = useState("ai");
 
-  // Messages state
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      content: `Hi, I'm ${MASCOT_NAME}. Ask me about Wefik's services, project timelines or pricing, or switch tabs to message our team directly.`,
+      content: `Hi, I'm ${MASCOT_NAME}. Ask me about Wefik's services or process, or switch tabs to message our team directly.`,
       timestamp: "Just now",
     },
   ]);
@@ -37,7 +35,6 @@ export default function ChatPanel({ onClose }) {
   const [errorMsg, setErrorMsg] = useState(null);
   const [lastUserQuestion, setLastUserQuestion] = useState("");
 
-  // Human support form state
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -45,7 +42,7 @@ export default function ChatPanel({ onClose }) {
     hp_website: "",
   });
   const [formErrors, setFormErrors] = useState({});
-  const [formStatus, setFormStatus] = useState("idle"); // idle | sending | success | error
+  const [formStatus, setFormStatus] = useState("idle");
   const [formResponseMsg, setFormResponseMsg] = useState("");
 
   const panelRef = useRef(null);
@@ -53,8 +50,8 @@ export default function ChatPanel({ onClose }) {
   const textareaRef = useRef(null);
   const tabAiRef = useRef(null);
   const tabHumanRef = useRef(null);
+  const nameInputRef = useRef(null);
 
-  // Lock body scroll while panel is open
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -63,7 +60,6 @@ export default function ChatPanel({ onClose }) {
     };
   }, []);
 
-  // Focus trap inside panel & ESC key handling
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
@@ -75,7 +71,7 @@ export default function ChatPanel({ onClose }) {
       if (e.key === "Tab") {
         if (!panelRef.current) return;
         const focusable = panelRef.current.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (focusable.length === 0) return;
 
@@ -96,31 +92,33 @@ export default function ChatPanel({ onClose }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  // Initial focus
   useEffect(() => {
     if (activeTab === "ai") {
       textareaRef.current?.focus();
+    } else {
+      nameInputRef.current?.focus();
     }
   }, [activeTab]);
 
-  // Scroll to bottom on new messages
   useEffect(() => {
     if (activeTab === "ai") {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      messagesEndRef.current?.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
     }
   }, [messages, isLoading, activeTab]);
 
-  // Adjust for visualViewport (virtual keyboard on mobile)
   useEffect(() => {
     if (typeof window === "undefined" || !window.visualViewport) return;
 
     const handleResize = () => {
       if (!panelRef.current) return;
       const vv = window.visualViewport;
-      const height = vv.height;
-      // Adjust panel bottom or height if virtual keyboard is open
-      if (window.innerHeight - height > 120) {
-        panelRef.current.style.maxHeight = `${height - 24}px`;
+      if (window.innerHeight - vv.height > 120) {
+        panelRef.current.style.maxHeight = `${Math.max(240, vv.height - 24)}px`;
       } else {
         panelRef.current.style.maxHeight = "";
       }
@@ -134,21 +132,19 @@ export default function ChatPanel({ onClose }) {
     };
   }, []);
 
-  // Handle Tab keyboard navigation (ArrowLeft / ArrowRight)
   const handleTabKeyDown = (e, tab) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
       if (tab === "ai") {
-        setActiveTab("human");
+        switchTab("human");
         tabHumanRef.current?.focus();
       } else {
-        setActiveTab("ai");
+        switchTab("ai");
         tabAiRef.current?.focus();
       }
     }
   };
 
-  // Prefill human form message when switching to human tab if user asked a question
   const switchTab = (newTab) => {
     setActiveTab(newTab);
     if (newTab === "human" && lastUserQuestion && !formState.message.trim()) {
@@ -253,7 +249,7 @@ export default function ChatPanel({ onClose }) {
     setMessages([
       {
         role: "assistant",
-        content: `Hi, I'm ${MASCOT_NAME}. Ask me about Wefik's services, project timelines or pricing, or switch tabs to message our team directly.`,
+        content: `Hi, I'm ${MASCOT_NAME}. Ask me about Wefik's services or process, or switch tabs to message our team directly.`,
         timestamp: "Just now",
       },
     ]);
@@ -265,7 +261,6 @@ export default function ChatPanel({ onClose }) {
     }
   };
 
-  // Human support submission with inline validation
   const handleSupportSubmit = async (e) => {
     e.preventDefault();
     const errors = {};
@@ -317,7 +312,6 @@ export default function ChatPanel({ onClose }) {
 
   const handleTextareaInput = (e) => {
     setInput(e.target.value);
-    // Auto-grow up to ~4 lines (~120px)
     e.target.style.height = "auto";
     e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
   };
@@ -337,13 +331,8 @@ export default function ChatPanel({ onClose }) {
       role="dialog"
       aria-label="Wefik assistant and contact panel"
       aria-modal="true"
-      className="flex h-[min(640px,calc(100dvh-32px))] max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] text-[var(--color-text-primary,#0f1a05)] shadow-2xl transition-all select-text sm:h-[620px] sm:w-[400px] sm:rounded-[20px] dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:text-white"
-      style={{
-        boxShadow:
-          "0 20px 40px -15px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--color-border,#dde8c0)",
-      }}
+      className="flex h-[min(640px,calc(100dvh-84px))] max-h-[calc(100dvh-24px)] w-[calc(100vw-16px)] flex-col overflow-hidden rounded-2xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] text-[var(--color-text-primary,#0f1a05)] shadow-2xl transition-all select-text motion-reduce:transition-none sm:h-[min(680px,calc(100dvh-120px))] sm:max-h-[min(680px,calc(100dvh-48px))] sm:w-[400px] sm:rounded-[20px] dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-card,#141414)] dark:text-white"
     >
-      {/* 1. HEADER (64px, baseline aligned, 44px hit targets) */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] px-4 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-secondary,#111111)]">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent,#51731a)]/15 text-[var(--color-accent,#51731a)] dark:bg-[var(--color-accent,#a3e635)]/20 dark:text-[var(--color-accent,#a3e635)]">
@@ -356,8 +345,9 @@ export default function ChatPanel({ onClose }) {
               </span>
               <span
                 className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-                aria-label="Online status"
+                aria-hidden="true"
               />
+              <span className="sr-only">Online</span>
             </div>
             <p className="mt-1 text-[11px] leading-none font-normal text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
               Virtual assistant
@@ -372,30 +362,30 @@ export default function ChatPanel({ onClose }) {
               onClick={handleResetChat}
               aria-label="Restart conversation"
               title="Restart conversation"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-text-muted,#5a6e3a)] transition-colors hover:bg-[var(--color-bg-card,#ffffff)]/60 hover:text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none dark:text-[var(--color-text-muted,#c8ccd4)] dark:hover:bg-[var(--color-bg-card,#141414)]/60 dark:hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-text-muted,#5a6e3a)] transition-colors hover:bg-[var(--color-bg-card,#ffffff)]/60 hover:text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none motion-reduce:transition-none dark:text-[var(--color-text-muted,#c8ccd4)] dark:hover:bg-[var(--color-bg-card,#141414)]/60 dark:hover:text-white"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close assistant panel"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-text-muted,#5a6e3a)] transition-colors hover:bg-[var(--color-bg-card,#ffffff)]/60 hover:text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none dark:text-[var(--color-text-muted,#c8ccd4)] dark:hover:bg-[var(--color-bg-card,#141414)]/60 dark:hover:text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--color-text-muted,#5a6e3a)] transition-colors hover:bg-[var(--color-bg-card,#ffffff)]/60 hover:text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none motion-reduce:transition-none dark:text-[var(--color-text-muted,#c8ccd4)] dark:hover:bg-[var(--color-bg-card,#141414)]/60 dark:hover:text-white"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* 2. TABS (44px, role=tablist, arrow key navigation) */}
       <div
         role="tablist"
         aria-label="Assistant modes"
-        className="grid shrink-0 grid-cols-2 border-b border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-primary,#f5f8ee)] p-1 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-primary,#0a0a0a)]"
+        className="grid shrink-0 grid-cols-2 border-b border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-primary,#f5f8ee)] px-1 pt-1 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-primary,#0a0a0a)]"
       >
         <button
           ref={tabAiRef}
+          type="button"
           role="tab"
           id="tab-ai"
           aria-selected={activeTab === "ai"}
@@ -403,18 +393,19 @@ export default function ChatPanel({ onClose }) {
           tabIndex={activeTab === "ai" ? 0 : -1}
           onClick={() => switchTab("ai")}
           onKeyDown={(e) => handleTabKeyDown(e, "ai")}
-          className={`flex h-9 items-center justify-center gap-2 rounded-lg text-xs transition-all focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none ${
+          className={`flex h-10 items-center justify-center gap-2 rounded-t-lg border-b-2 text-xs transition-all focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none motion-reduce:transition-none ${
             activeTab === "ai"
-              ? "bg-[var(--color-bg-card,#ffffff)] font-semibold text-[var(--color-accent,#51731a)] shadow-sm dark:bg-[var(--color-bg-card,#141414)] dark:text-[var(--color-accent,#a3e635)]"
-              : "font-medium text-[var(--color-text-muted,#5a6e3a)] hover:text-[var(--color-text-primary,#0f1a05)] dark:text-[var(--color-text-muted,#c8ccd4)]"
+              ? "border-[var(--color-accent,#51731a)] bg-[var(--color-bg-card,#ffffff)] font-semibold text-[var(--color-accent,#51731a)] dark:border-[var(--color-accent,#a3e635)] dark:bg-[var(--color-bg-card,#141414)] dark:text-[var(--color-accent,#a3e635)]"
+              : "border-transparent font-medium text-[var(--color-text-muted,#5a6e3a)] hover:text-[var(--color-text-primary,#0f1a05)] dark:text-[var(--color-text-muted,#c8ccd4)]"
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Assistant</span>
         </button>
 
         <button
           ref={tabHumanRef}
+          type="button"
           role="tab"
           id="tab-human"
           aria-selected={activeTab === "human"}
@@ -422,19 +413,21 @@ export default function ChatPanel({ onClose }) {
           tabIndex={activeTab === "human" ? 0 : -1}
           onClick={() => switchTab("human")}
           onKeyDown={(e) => handleTabKeyDown(e, "human")}
-          className={`flex h-9 items-center justify-center gap-2 rounded-lg text-xs transition-all focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none ${
+          className={`flex h-10 items-center justify-center gap-2 rounded-t-lg border-b-2 text-xs transition-all focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none motion-reduce:transition-none ${
             activeTab === "human"
-              ? "bg-[var(--color-bg-card,#ffffff)] font-semibold text-[var(--color-accent,#51731a)] shadow-sm dark:bg-[var(--color-bg-card,#141414)] dark:text-[var(--color-accent,#a3e635)]"
-              : "font-medium text-[var(--color-text-muted,#5a6e3a)] hover:text-[var(--color-text-primary,#0f1a05)] dark:text-[var(--color-text-muted,#c8ccd4)]"
+              ? "border-[var(--color-accent,#51731a)] bg-[var(--color-bg-card,#ffffff)] font-semibold text-[var(--color-accent,#51731a)] dark:border-[var(--color-accent,#a3e635)] dark:bg-[var(--color-bg-card,#141414)] dark:text-[var(--color-accent,#a3e635)]"
+              : "border-transparent font-medium text-[var(--color-text-muted,#5a6e3a)] hover:text-[var(--color-text-primary,#0f1a05)] dark:text-[var(--color-text-muted,#c8ccd4)]"
           }`}
         >
-          <UserCheck className="h-3.5 w-3.5" />
+          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Contact Team</span>
         </button>
       </div>
 
-      {/* 3. BODY (Only scroller in panel) */}
-      <div className="flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain p-4">
+      <div
+        data-lenis-prevent
+        className="lenis-prevent flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain p-4"
+      >
         {activeTab === "ai" ? (
           <div
             id="panel-ai"
@@ -442,7 +435,6 @@ export default function ChatPanel({ onClose }) {
             aria-labelledby="tab-ai"
             className="flex flex-1 flex-col justify-between"
           >
-            {/* Messages log */}
             <div
               role="log"
               aria-live="polite"
@@ -459,14 +451,14 @@ export default function ChatPanel({ onClose }) {
                     <div className="mb-1 flex items-center gap-1.5 px-1 text-[11px] font-medium text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
                       <span>{isUser ? "You" : MASCOT_NAME}</span>
                       {msg.timestamp && (
-                        <span className="font-mono text-[10px] opacity-60">
+                        <span className="font-mono text-[10px]">
                           {msg.timestamp}
                         </span>
                       )}
                     </div>
 
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-relaxed break-words sm:text-[13px] ${
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-[1.45] break-words sm:text-[13px] ${
                         isUser
                           ? "rounded-br-sm bg-[var(--color-accent,#51731a)] text-white"
                           : "rounded-bl-sm border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] text-[var(--color-text-primary,#0f1a05)] dark:border-[var(--color-border,#222222)] dark:bg-[var(--color-bg-secondary,#161616)] dark:text-white"
@@ -490,15 +482,18 @@ export default function ChatPanel({ onClose }) {
               })}
 
               {errorMsg && (
-                <div className="flex items-center justify-between rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
                   <div className="flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <AlertCircle
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>{errorMsg}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleSendMessage(lastUserQuestion)}
-                    className="text-[11px] font-semibold underline hover:opacity-80"
+                    className="rounded px-1.5 py-1 text-[11px] font-semibold underline hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none"
                   >
                     Retry
                   </button>
@@ -508,7 +503,6 @@ export default function ChatPanel({ onClose }) {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Suggested topics (collapsed after first user question) */}
             {!hasUserMessages && !isLoading && (
               <div className="mt-4 border-t border-[var(--color-border,#dde8c0)] pt-3 dark:border-[var(--color-border,#1e1e1e)]">
                 <p className="mb-2 text-[11px] font-medium text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
@@ -520,7 +514,7 @@ export default function ChatPanel({ onClose }) {
                       key={idx}
                       type="button"
                       onClick={() => handleSendMessage(s)}
-                      className="h-10 rounded-xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] px-3.5 text-left text-xs text-[var(--color-text-primary,#0f1a05)] transition-colors hover:bg-[var(--color-accent-subtle,#d4f07a)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none active:scale-[0.99] dark:border-[var(--color-border,#222222)] dark:bg-[var(--color-bg-secondary,#161616)] dark:text-white dark:hover:bg-[var(--color-accent-subtle,#1e2e08)]"
+                      className="min-h-[42px] rounded-xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] px-3.5 py-2 text-left text-xs text-[var(--color-text-primary,#0f1a05)] transition-colors hover:bg-[var(--color-accent-subtle,#d4f07a)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none active:scale-[0.99] motion-reduce:transition-none dark:border-[var(--color-border,#222222)] dark:bg-[var(--color-bg-secondary,#161616)] dark:text-white dark:hover:bg-[var(--color-accent-subtle,#1e2e08)]"
                     >
                       {s}
                     </button>
@@ -530,7 +524,6 @@ export default function ChatPanel({ onClose }) {
             )}
           </div>
         ) : (
-          /* Human Support Tab Panel */
           <div
             id="panel-human"
             role="tabpanel"
@@ -538,16 +531,19 @@ export default function ChatPanel({ onClose }) {
             className="flex flex-1 flex-col justify-center py-1"
           >
             {formStatus === "success" ? (
-              <div className="animate-in fade-in space-y-3 px-4 py-8 text-center">
-                <CheckCircle className="mx-auto h-11 w-11 text-emerald-500" />
+              <div className="space-y-3 px-4 py-8 text-center">
+                <CheckCircle
+                  className="mx-auto h-11 w-11 text-emerald-500"
+                  aria-hidden="true"
+                />
                 <h4 className="text-sm font-semibold">Message Sent</h4>
-                <p className="text-xs leading-relaxed text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
+                <p className="text-xs leading-[1.45] text-[var(--color-text-muted,#5a6e3a)] dark:text-[var(--color-text-muted,#c8ccd4)]">
                   {formResponseMsg}
                 </p>
                 <button
                   type="button"
                   onClick={() => setFormStatus("idle")}
-                  className="mt-3 inline-flex items-center rounded text-xs font-semibold text-[var(--color-accent,#51731a)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none dark:text-[var(--color-accent,#a3e635)]"
+                  className="mt-3 inline-flex min-h-[44px] items-center rounded px-2 text-xs font-semibold text-[var(--color-accent,#51731a)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none dark:text-[var(--color-accent,#a3e635)]"
                 >
                   Send another message
                 </button>
@@ -567,7 +563,6 @@ export default function ChatPanel({ onClose }) {
                   </p>
                 </div>
 
-                {/* Honeypot field (hidden from humans) */}
                 <input
                   type="text"
                   name="hp_website"
@@ -595,6 +590,7 @@ export default function ChatPanel({ onClose }) {
                     </span>
                   </label>
                   <input
+                    ref={nameInputRef}
                     id="support-name"
                     name="name"
                     type="text"
@@ -614,9 +610,9 @@ export default function ChatPanel({ onClose }) {
                     placeholder="Your full name"
                     className={`h-11 w-full rounded-xl border bg-[var(--color-bg-primary,#f5f8ee)] px-3.5 text-xs dark:bg-[var(--color-bg-primary,#0a0a0a)] ${
                       formErrors.name
-                        ? "border-red-500 focus:ring-red-500"
-                        : "border-[var(--color-border,#dde8c0)] focus:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
-                    } text-[var(--color-text-primary,#0f1a05)] focus:ring-1 focus:outline-none dark:text-white`}
+                        ? "border-red-500 focus-visible:ring-red-500"
+                        : "border-[var(--color-border,#dde8c0)] focus-visible:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
+                    } text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:outline-none dark:text-white`}
                   />
                   {formErrors.name && (
                     <p
@@ -664,9 +660,9 @@ export default function ChatPanel({ onClose }) {
                     placeholder="name@example.com"
                     className={`h-11 w-full rounded-xl border bg-[var(--color-bg-primary,#f5f8ee)] px-3.5 text-xs dark:bg-[var(--color-bg-primary,#0a0a0a)] ${
                       formErrors.email
-                        ? "border-red-500 focus:ring-red-500"
-                        : "border-[var(--color-border,#dde8c0)] focus:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
-                    } text-[var(--color-text-primary,#0f1a05)] focus:ring-1 focus:outline-none dark:text-white`}
+                        ? "border-red-500 focus-visible:ring-red-500"
+                        : "border-[var(--color-border,#dde8c0)] focus-visible:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
+                    } text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:outline-none dark:text-white`}
                   />
                   {formErrors.email && (
                     <p
@@ -707,12 +703,12 @@ export default function ChatPanel({ onClose }) {
                       if (formErrors.message)
                         setFormErrors({ ...formErrors, message: null });
                     }}
-                    placeholder="Describe your project or question"
-                    className={`min-h-[96px] w-full rounded-xl border bg-[var(--color-bg-primary,#f5f8ee)] px-3.5 py-2.5 text-xs dark:bg-[var(--color-bg-primary,#0a0a0a)] ${
+                    placeholder="How can we help?"
+                    className={`min-h-[88px] w-full rounded-xl border bg-[var(--color-bg-primary,#f5f8ee)] px-3.5 py-2.5 text-xs dark:bg-[var(--color-bg-primary,#0a0a0a)] ${
                       formErrors.message
-                        ? "border-red-500 focus:ring-red-500"
-                        : "border-[var(--color-border,#dde8c0)] focus:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
-                    } resize-none text-[var(--color-text-primary,#0f1a05)] focus:ring-1 focus:outline-none dark:text-white`}
+                        ? "border-red-500 focus-visible:ring-red-500"
+                        : "border-[var(--color-border,#dde8c0)] focus-visible:ring-[var(--color-accent,#51731a)] dark:border-[var(--color-border,#262626)]"
+                    } resize-none text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:outline-none dark:text-white`}
                   />
                   {formErrors.message && (
                     <p
@@ -730,7 +726,10 @@ export default function ChatPanel({ onClose }) {
                     className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"
                     role="alert"
                   >
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <AlertCircle
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>{formResponseMsg}</span>
                   </div>
                 )}
@@ -738,11 +737,14 @@ export default function ChatPanel({ onClose }) {
                 <button
                   type="submit"
                   disabled={formStatus === "sending"}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-accent,#51731a)] text-xs font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover,#3a5212)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none disabled:opacity-50"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-accent,#51731a)] text-xs font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover,#3a5212)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 motion-reduce:transition-none"
                 >
                   {formStatus === "sending" ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
                       <span>Sending message...</span>
                     </>
                   ) : (
@@ -755,14 +757,13 @@ export default function ChatPanel({ onClose }) {
         )}
       </div>
 
-      {/* 4. COMPOSER (Shrink-0, autogrow textarea, 44px hit button, Enter to send) */}
       {activeTab === "ai" && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSendMessage();
           }}
-          className="flex shrink-0 items-end gap-2 border-t border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] p-3 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-secondary,#111111)]"
+          className="flex min-h-[60px] shrink-0 items-end gap-2 border-t border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-secondary,#eef4de)] px-3 py-2 dark:border-[var(--color-border,#1e1e1e)] dark:bg-[var(--color-bg-secondary,#111111)]"
         >
           <div className="relative flex-1">
             <textarea
@@ -772,8 +773,9 @@ export default function ChatPanel({ onClose }) {
               onChange={handleTextareaInput}
               onKeyDown={handleTextareaKeyDown}
               placeholder="Ask a question..."
+              aria-label="Ask a question"
               disabled={isLoading}
-              className="max-h-[120px] min-h-[42px] w-full resize-none rounded-xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] px-3.5 py-3 text-xs leading-relaxed text-[var(--color-text-primary,#0f1a05)] focus:ring-1 focus:ring-[var(--color-accent,#51731a)] focus:outline-none disabled:opacity-50 dark:border-[var(--color-border,#262626)] dark:bg-[var(--color-bg-card,#141414)] dark:text-white"
+              className="max-h-[120px] min-h-[44px] w-full resize-none rounded-xl border border-[var(--color-border,#dde8c0)] bg-[var(--color-bg-card,#ffffff)] px-3.5 py-2.5 text-xs leading-[1.45] text-[var(--color-text-primary,#0f1a05)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none disabled:opacity-50 dark:border-[var(--color-border,#262626)] dark:bg-[var(--color-bg-card,#141414)] dark:text-white"
             />
           </div>
 
@@ -781,12 +783,12 @@ export default function ChatPanel({ onClose }) {
             type="submit"
             disabled={!input.trim() || isLoading}
             aria-label="Send question"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent,#51731a)] text-white transition-colors hover:bg-[var(--color-accent-hover,#3a5212)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none disabled:opacity-40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent,#51731a)] text-white transition-colors hover:bg-[var(--color-accent-hover,#3a5212)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent,#51731a)] focus-visible:outline-none disabled:opacity-40 motion-reduce:transition-none"
           >
             {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Send className="h-4 w-4" />
+              <Send className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </form>
